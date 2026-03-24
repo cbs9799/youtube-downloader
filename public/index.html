@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YouTube Downloader</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f0f0f;
+      color: #e1e1e1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 720px;
+      padding: 60px 20px 40px;
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 32px;
+      color: #fff;
+    }
+
+    h1 span { color: #ff4444; }
+
+    .search-box {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 32px;
+    }
+
+    .search-box input {
+      flex: 1;
+      padding: 14px 18px;
+      font-size: 15px;
+      border: 1px solid #333;
+      border-radius: 10px;
+      background: #1a1a1a;
+      color: #fff;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .search-box input:focus { border-color: #ff4444; }
+    .search-box input::placeholder { color: #666; }
+
+    .search-box button {
+      padding: 14px 24px;
+      font-size: 15px;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      background: #ff4444;
+      color: #fff;
+      cursor: pointer;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+
+    .search-box button:hover { background: #e63939; }
+    .search-box button:disabled { background: #555; cursor: not-allowed; }
+
+    .error {
+      background: #2d1515;
+      border: 1px solid #ff4444;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 20px;
+      color: #ff8888;
+      font-size: 14px;
+    }
+
+    .video-card {
+      background: #1a1a1a;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid #2a2a2a;
+    }
+
+    .video-card .thumbnail {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      display: block;
+    }
+
+    .video-card .info { padding: 20px; }
+
+    .video-card .title {
+      font-size: 17px;
+      font-weight: 600;
+      color: #fff;
+      margin-bottom: 6px;
+      line-height: 1.4;
+    }
+
+    .video-card .meta {
+      font-size: 13px;
+      color: #888;
+      margin-bottom: 18px;
+    }
+
+    .formats-section h3 {
+      font-size: 14px;
+      font-weight: 600;
+      color: #aaa;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .format-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .format-btn {
+      padding: 8px 16px;
+      font-size: 13px;
+      border: 1px solid #444;
+      border-radius: 8px;
+      background: #222;
+      color: #ccc;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .format-btn:hover { border-color: #ff4444; color: #fff; }
+    .format-btn.selected { border-color: #ff4444; background: #3a1515; color: #ff8888; }
+
+    .download-btn {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      background: #ff4444;
+      color: #fff;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .download-btn:hover { background: #e63939; }
+    .download-btn:disabled { background: #555; cursor: not-allowed; }
+
+    .progress-area {
+      margin-top: 16px;
+      background: #111;
+      border-radius: 10px;
+      padding: 16px;
+      border: 1px solid #2a2a2a;
+    }
+
+    .progress-bar-track {
+      height: 8px;
+      background: #2a2a2a;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: #ff4444;
+      border-radius: 4px;
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    .progress-stats {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #888;
+    }
+
+    .progress-stats .percent { color: #fff; font-weight: 600; }
+
+    .progress-status {
+      text-align: center;
+      font-size: 13px;
+      color: #888;
+      margin-top: 8px;
+    }
+
+    .loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 40px;
+      color: #888;
+    }
+
+    .spinner {
+      width: 20px;
+      height: 20px;
+      border: 2px solid #333;
+      border-top-color: #ff4444;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1><span>YouTube</span> Downloader</h1>
+
+    <div class="search-box">
+      <input
+        type="text"
+        id="urlInput"
+        placeholder="YouTube URL..."
+        autocomplete="off"
+      />
+      <button id="fetchBtn" onclick="fetchInfo()">Search</button>
+    </div>
+
+    <div id="error" class="error hidden"></div>
+    <div id="loading" class="loading hidden">
+      <div class="spinner"></div>
+      <span>Loading...</span>
+    </div>
+
+    <div id="videoCard" class="video-card hidden">
+      <img id="thumbnail" class="thumbnail" alt="" />
+      <div class="info">
+        <div id="title" class="title"></div>
+        <div id="meta" class="meta"></div>
+        <div class="formats-section">
+          <h3>Resolution</h3>
+          <div id="formatList" class="format-list"></div>
+        </div>
+        <button id="downloadBtn" class="download-btn" onclick="startDownload()">
+          Download MP4
+        </button>
+
+        <div id="progressArea" class="progress-area hidden">
+          <div class="progress-bar-track">
+            <div id="progressFill" class="progress-bar-fill"></div>
+          </div>
+          <div class="progress-stats">
+            <span id="progressPercent" class="percent">0%</span>
+            <span id="progressDetail"></span>
+          </div>
+          <div id="progressStatus" class="progress-status"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let videoData = null;
+    let selectedFormat = null;
+    let selectedResolution = null;
+    let downloading = false;
+
+    const $url = document.getElementById("urlInput");
+    const $btn = document.getElementById("fetchBtn");
+    const $downloadBtn = document.getElementById("downloadBtn");
+    const $error = document.getElementById("error");
+    const $loading = document.getElementById("loading");
+    const $card = document.getElementById("videoCard");
+    const $progressArea = document.getElementById("progressArea");
+    const $progressFill = document.getElementById("progressFill");
+    const $progressPercent = document.getElementById("progressPercent");
+    const $progressDetail = document.getElementById("progressDetail");
+    const $progressStatus = document.getElementById("progressStatus");
+
+    $url.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") fetchInfo();
+    });
+
+    $url.addEventListener("paste", () => {
+      setTimeout(fetchInfo, 100);
+    });
+
+    function showError(msg) {
+      $error.textContent = msg;
+      $error.classList.remove("hidden");
+    }
+
+    function hideError() {
+      $error.classList.add("hidden");
+    }
+
+    function formatDuration(seconds) {
+      if (!seconds) return "";
+      const m = Math.floor(seconds / 60);
+      const s = seconds % 60;
+      return `${m}:${String(s).padStart(2, "0")}`;
+    }
+
+    function formatSize(bytes) {
+      if (!bytes) return "";
+      const mb = bytes / (1024 * 1024);
+      return mb >= 1024
+        ? `${(mb / 1024).toFixed(1)} GB`
+        : `${mb.toFixed(1)} MB`;
+    }
+
+    async function fetchInfo() {
+      const url = $url.value.trim();
+      if (!url) return;
+
+      hideError();
+      $card.classList.add("hidden");
+      $loading.classList.remove("hidden");
+      $btn.disabled = true;
+      videoData = null;
+      selectedFormat = null;
+
+      try {
+        const res = await fetch(`/api/info?url=${encodeURIComponent(url)}`);
+        const data = await res.json();
+
+        if (!res.ok) {
+          showError(data.error || "Failed to fetch video info");
+          return;
+        }
+
+        videoData = data;
+
+        document.getElementById("thumbnail").src = data.thumbnail;
+        document.getElementById("title").textContent = data.title;
+        document.getElementById("meta").textContent =
+          [data.uploader, formatDuration(data.duration)]
+            .filter(Boolean)
+            .join(" · ");
+
+        const $formats = document.getElementById("formatList");
+        $formats.innerHTML = "";
+
+        if (data.formats.length > 0) {
+          data.formats.forEach((f) => {
+            const btn = document.createElement("button");
+            btn.className = "format-btn";
+            btn.textContent =
+              f.label + (f.filesize ? ` · ${formatSize(f.filesize)}` : "");
+            btn.onclick = () => {
+              document
+                .querySelectorAll(".format-btn")
+                .forEach((b) => b.classList.remove("selected"));
+              btn.classList.add("selected");
+              selectedFormat = f.format_id;
+              selectedResolution = f.resolution;
+            };
+            $formats.appendChild(btn);
+          });
+        } else {
+          $formats.innerHTML =
+            '<span style="color:#888;font-size:13px">Auto best quality</span>';
+        }
+
+        resetProgress();
+        $card.classList.remove("hidden");
+      } catch (err) {
+        showError("Network error. Is the server running?");
+      } finally {
+        $loading.classList.add("hidden");
+        $btn.disabled = false;
+      }
+    }
+
+    function resetProgress() {
+      $progressArea.classList.add("hidden");
+      $progressFill.style.width = "0%";
+      $progressPercent.textContent = "0%";
+      $progressDetail.textContent = "";
+      $progressStatus.textContent = "";
+      $downloadBtn.disabled = false;
+      $downloadBtn.textContent = "Download MP4";
+      downloading = false;
+    }
+
+    async function startDownload() {
+      if (!videoData || downloading) return;
+      downloading = true;
+
+      hideError();
+      $downloadBtn.disabled = true;
+      $downloadBtn.textContent = "Preparing...";
+      $progressArea.classList.remove("hidden");
+      $progressStatus.textContent = "Starting download...";
+
+      try {
+        const res = await fetch("/api/download/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url: $url.value.trim(),
+            format_id: selectedFormat,
+            resolution: selectedResolution,
+          }),
+        });
+
+        const { jobId, error } = await res.json();
+        if (!res.ok || !jobId) {
+          showError(error || "Failed to start download");
+          resetProgress();
+          return;
+        }
+
+        listenProgress(jobId);
+      } catch (err) {
+        showError("Network error");
+        resetProgress();
+      }
+    }
+
+    function listenProgress(jobId) {
+      const evtSource = new EventSource(`/api/download/progress/${jobId}`);
+
+      evtSource.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+
+        $progressFill.style.width = `${data.percent}%`;
+        $progressPercent.textContent = `${data.percent.toFixed(1)}%`;
+
+        if (data.status === "downloading") {
+          $downloadBtn.textContent = "Downloading...";
+          const parts = [];
+          if (data.totalSize) parts.push(data.totalSize);
+          if (data.speed) parts.push(data.speed);
+          if (data.eta && data.eta !== "Unknown") parts.push(`ETA ${data.eta}`);
+          $progressDetail.textContent = parts.join(" · ");
+          $progressStatus.textContent = "";
+        }
+
+        if (data.status === "merging") {
+          $downloadBtn.textContent = "Merging...";
+          $progressStatus.textContent = "Merging video + audio...";
+        }
+
+        if (data.status === "done") {
+          evtSource.close();
+          $progressFill.style.width = "100%";
+          $progressPercent.textContent = "100%";
+          $progressStatus.textContent = "Complete!";
+          $downloadBtn.textContent = "Download MP4";
+          $downloadBtn.disabled = false;
+          downloading = false;
+
+          window.location.href = `/api/download/file/${jobId}`;
+        }
+
+        if (data.status === "error") {
+          evtSource.close();
+          showError("Download failed");
+          resetProgress();
+        }
+      };
+
+      evtSource.onerror = () => {
+        evtSource.close();
+        if (downloading) {
+          showError("Connection lost");
+          resetProgress();
+        }
+      };
+    }
+  </script>
+</body>
+</html>
